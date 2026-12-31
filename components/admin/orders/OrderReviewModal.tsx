@@ -97,28 +97,22 @@ export default function OrderReviewModal({
     async function loadUrls() {
       if (!order) return;
       setLoadingImage(true);
+      const resolveUrl = async (
+        storedPath: string | null | undefined,
+        kind: "order" | "delivered" | "review" | "seller-feedback"
+      ) => {
+        if (!storedPath) return null;
+        if (storedPath.startsWith("http://") || storedPath.startsWith("https://")) {
+          return `/api/screenshots/${order.id}/${kind}`;
+        }
+        return getAdminOrderScreenshotUrl(supabase, storedPath);
+      };
+
       const [s1Url, delUrl, revUrl, fbUrl] = await Promise.all([
-        order.order_id_screenshot_path
-          ? getAdminOrderScreenshotUrl(supabase, order.order_id_screenshot_path)
-          : Promise.resolve(null),
-        order.delivered_screenshot_path
-          ? getAdminOrderScreenshotUrl(
-              supabase,
-              order.delivered_screenshot_path
-            )
-          : Promise.resolve(null),
-        order.live_review_screenshot_path
-          ? getAdminOrderScreenshotUrl(
-              supabase,
-              order.live_review_screenshot_path
-            )
-          : Promise.resolve(null),
-        order.seller_feedback_screenshot_path
-          ? getAdminOrderScreenshotUrl(
-              supabase,
-              order.seller_feedback_screenshot_path
-            )
-          : Promise.resolve(null),
+        resolveUrl(order.order_id_screenshot_path, "order"),
+        resolveUrl(order.delivered_screenshot_path, "delivered"),
+        resolveUrl(order.live_review_screenshot_path, "review"),
+        resolveUrl(order.seller_feedback_screenshot_path, "seller-feedback"),
       ]);
       if (!cancelled) {
         setSignedUrl(s1Url);

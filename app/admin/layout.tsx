@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import AdminRealtimeSync from "@/components/admin/orders/AdminRealtimeSync";
+import ExpiryBackupBanner from "@/components/admin/ExpiryBackupBanner";
 import AppHeader from "@/components/layout/AppHeader";
 import type { TabItem } from "@/components/layout/TabNav";
 import { fetchPendingReviewCount } from "@/lib/queries/admin";
@@ -26,7 +27,25 @@ export default async function AdminLayout({
   }
 
   const supabase = await createClient();
-  const reviewCount = await fetchPendingReviewCount(supabase);
+  const nowIso = new Date().toISOString();
+  const in7DaysIso = new Date(
+    Date.now() + 7 * 24 * 60 * 60 * 1000
+  ).toISOString();
+
+  const [reviewCount, expiringRes] = await Promise.all([
+    fetchPendingReviewCount(supabase),
+    supabase
+      .from("orders")
+      .select("expires_at")
+      .gt("expires_at", nowIso)
+      .lte("expires_at", in7DaysIso)
+      .order("expires_at", { ascending: true }),
+  ]);
+
+  const expiringOrders = expiringRes.data ?? [];
+  const expiringCount = expiringOrders.length;
+  const earliestExpiryIso =
+    expiringCount > 0 ? (expiringOrders[0] as any).expires_at : null;
 
   const adminTabs: TabItem[] = [
     {
@@ -76,6 +95,10 @@ export default async function AdminLayout({
         tabs={adminTabs}
         hideThemeToggle
         iconOnlySettings
+      />
+      <ExpiryBackupBanner
+        expiringCount={expiringCount}
+        earliestExpiryIso={earliestExpiryIso}
       />
       <AdminRealtimeSync />
       <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">

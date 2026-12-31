@@ -3,13 +3,19 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   Check,
+  CheckCircle2,
+  Database,
+  Download,
   LogOut,
   Mail,
   Monitor,
   Palette,
+  RefreshCw,
   Settings,
   Type,
+  UploadCloud,
   User,
   X,
 } from "lucide-react";
@@ -23,11 +29,35 @@ import {
   useThemeSettings,
 } from "@/lib/theme";
 
+interface SheetSyncReport {
+  checkedAt: string;
+  websiteTotal: number;
+  sheetTotal: number;
+  matchedCount: number;
+  missingOrders: Array<{
+    order_id: string;
+    asin: string;
+    brand: string;
+    buyer_name: string;
+    status: string;
+  }>;
+  mismatchedOrders: Array<{
+    order_id: string;
+    asin: string;
+    brand: string;
+    buyer_name: string;
+    status: string;
+    diffs: string[];
+  }>;
+  sheetOnlyCount: number;
+}
+
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
   userDisplay?: string;
   userEmail?: string;
+  roleLabel?: "Admin" | "Employee" | "Buyer";
 }
 
 const THEME_PREVIEW_SWATCHES: Record<
@@ -69,11 +99,95 @@ export default function SettingsModal({
   onClose,
   userDisplay,
   userEmail,
+  roleLabel,
 }: SettingsModalProps) {
   const router = useRouter();
   const supabase = createClient();
   const { theme, fontSize, setTheme, setFontSize } = useThemeSettings();
   const [loggingOut, setLoggingOut] = useState(false);
+
+  // Admin-only Google Sheet Backup Sync & Offline Excel Backup state
+  const [checkingSync, setCheckingSync] = useState(false);
+  const [repairingSync, setRepairingSync] = useState(false);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
+  const [syncReport, setSyncReport] = useState<SheetSyncReport | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+
+  const handleDownloadOfflineBackup = async () => {
+    setDownloadingBackup(true);
+    setSyncError(null);
+    setSyncNotice(null);
+    try {
+      const res = await fetch("/api/admin/backup/xlsx?scope=all");
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setSyncError(json.error ?? "Failed to generate offline Excel backup.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `fantastic-full-offline-backup-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setSyncNotice(
+        "Offline Excel backup (.xlsx) with embedded screenshots downloaded."
+      );
+    } catch {
+      setSyncError("Network error while generating offline Excel backup.");
+    } finally {
+      setDownloadingBackup(false);
+    }
+  };
+
+  const handleCheckSync = async () => {
+    setCheckingSync(true);
+    setSyncError(null);
+    setSyncNotice(null);
+    try {
+      const res = await fetch("/api/admin/sheet-sync/check", {
+        method: "GET",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.report) {
+        setSyncError(json.error ?? "Failed to check Google Sheet sync.");
+      } else {
+        setSyncReport(json.report as SheetSyncReport);
+      }
+    } catch {
+      setSyncError("Network error while checking Google Sheet sync.");
+    } finally {
+      setCheckingSync(false);
+    }
+  };
+
+  const handlePushMissingAndFix = async () => {
+    setRepairingSync(true);
+    setSyncError(null);
+    setSyncNotice(null);
+    try {
+      const res = await fetch("/api/admin/sheet-sync/check", {
+        method: "POST",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSyncError(json.error ?? "Failed to push orders to Google Sheet.");
+      } else {
+        if (json.report) setSyncReport(json.report as SheetSyncReport);
+        setSyncNotice(
+          `Pushed ${json.pushed ?? 0} order${json.pushed === 1 ? "" : "s"} to Google Sheet${json.failed ? ` (${json.failed} failed)` : ""}.`
+        );
+      }
+    } catch {
+      setSyncError("Network error while syncing orders to Google Sheet.");
+    } finally {
+      setRepairingSync(false);
+    }
+  };
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -280,6 +394,183 @@ export default function SettingsModal({
             })}
           </div>
         </section>
+
+        {/* Admin-only Google Sheet Sync & Local Offline Backup */}
+        {roleLabel === "Admin" && (
+          <section className="space-y-3.5 border-t border-border pt-6">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="flex items-start gap-2">
+                <Database className="w-4 h-4 text-muted mt-0.5 flex-shrink-0" />
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Backup &amp; Google Sheet Sync
+                  </h3>
+                  <p className="text-xs text-muted mt-0.5">
+                    Verify your Google Sheet ledger (push-only) or download a
+                    local Excel backup (<code>.xlsx</code>) with all text &amp;
+                    embedded screenshots — zero links required.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={checkingSync}
+                  disabled={repairingSync || downloadingBackup}
+                  onClick={handleCheckSync}
+                >
+                  {!checkingSync && <RefreshCw className="w-3.5 h-3.5" />}
+                  {checkingSync ? "Checking..." : "Check Sync"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  loading={downloadingBackup}
+                  disabled={checkingSync || repairingSync}
+                  onClick={handleDownloadOfflineBackup}
+                >
+                  {!downloadingBackup && <Download className="w-3.5 h-3.5" />}
+                  {downloadingBackup ? "Building..." : "Backup (.xlsx)"}
+                </Button>
+              </div>
+            </div>
+
+            {syncError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-md bg-danger-soft border border-danger/30 px-3.5 py-2.5 text-xs text-danger"
+              >
+                <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                <span>{syncError}</span>
+              </div>
+            )}
+
+            {syncNotice && (
+              <div className="flex items-start gap-2 rounded-md bg-success-soft border border-success/30 px-3.5 py-2.5 text-xs text-success">
+                <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                <span>{syncNotice}</span>
+              </div>
+            )}
+
+            {syncReport && (
+              <div className="rounded-lg border border-border bg-surface-2/50 p-4 space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                  <div className="rounded-md bg-surface border border-border px-2.5 py-2">
+                    <p className="text-[11px] text-muted">Website</p>
+                    <p className="text-base font-semibold font-mono text-foreground">
+                      {syncReport.websiteTotal}
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-success-soft border border-success/25 px-2.5 py-2">
+                    <p className="text-[11px] text-success">Matched</p>
+                    <p className="text-base font-semibold font-mono text-success">
+                      {syncReport.matchedCount}
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-warning-soft border border-warning/25 px-2.5 py-2">
+                    <p className="text-[11px] text-warning">Missing</p>
+                    <p className="text-base font-semibold font-mono text-warning">
+                      {syncReport.missingOrders.length}
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-danger-soft border border-danger/25 px-2.5 py-2">
+                    <p className="text-[11px] text-danger">Mismatched</p>
+                    <p className="text-base font-semibold font-mono text-danger">
+                      {syncReport.mismatchedOrders.length}
+                    </p>
+                  </div>
+                </div>
+
+                {syncReport.sheetOnlyCount > 0 && (
+                  <p className="text-[11px] text-muted">
+                    + {syncReport.sheetOnlyCount} archived row
+                    {syncReport.sheetOnlyCount === 1 ? "" : "s"} in Google Sheet
+                    not in active website DB (preserved).
+                  </p>
+                )}
+
+                {syncReport.missingOrders.length === 0 &&
+                syncReport.mismatchedOrders.length === 0 ? (
+                  <div className="flex items-center gap-2 text-xs font-medium text-success">
+                    <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                    <span>
+                      All {syncReport.websiteTotal} website orders match your
+                      Google Sheet backup!
+                    </span>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="max-h-40 overflow-y-auto space-y-2 pr-1">
+                      {syncReport.missingOrders.map((o) => (
+                        <div
+                          key={o.order_id}
+                          className="rounded-md bg-surface border border-warning/30 px-3 py-2 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-foreground">
+                              {o.asin || o.order_id.slice(0, 8)}
+                            </span>
+                            <span className="text-warning font-semibold">
+                              Missing in Sheet
+                            </span>
+                          </div>
+                          <p className="text-muted truncate">
+                            {o.brand} · {o.buyer_name} · {o.status}
+                          </p>
+                        </div>
+                      ))}
+
+                      {syncReport.mismatchedOrders.map((m) => (
+                        <div
+                          key={m.order_id}
+                          className="rounded-md bg-surface border border-danger/30 px-3 py-2 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-foreground">
+                              {m.asin || m.order_id.slice(0, 8)}
+                            </span>
+                            <span className="text-danger font-semibold">
+                              {m.diffs.length} diff
+                              {m.diffs.length === 1 ? "" : "s"}
+                            </span>
+                          </div>
+                          <p className="text-muted truncate">
+                            {m.brand} · {m.buyer_name}
+                          </p>
+                          <ul className="list-disc list-inside text-[11px] text-danger space-y-0.5">
+                            {m.diffs.map((d, i) => (
+                              <li key={i} className="truncate">
+                                {d}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      loading={repairingSync}
+                      disabled={checkingSync}
+                      onClick={handlePushMissingAndFix}
+                      className="w-full"
+                    >
+                      {!repairingSync && <UploadCloud className="w-3.5 h-3.5" />}
+                      {repairingSync
+                        ? "Pushing to Sheet..."
+                        : `Push ${syncReport.missingOrders.length + syncReport.mismatchedOrders.length} Missing / Mismatched to Sheet`}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
       </div>
 
       {/* Separated Footer: Logout on left, Done on right */}

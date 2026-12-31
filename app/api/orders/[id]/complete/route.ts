@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { logStaffActivity } from "@/lib/audit";
 import { logBuyerEvent } from "@/lib/buyer-log";
-import { syncOrderToSheet } from "@/lib/sheet-sync";
+import { scheduleOrderSheetSync } from "@/lib/sheet-sync";
 import { isEmailConfigured, sendPhase2ApprovedEmail } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthContext } from "@/lib/supabase/auth";
@@ -42,7 +42,7 @@ export async function POST(
     const now = new Date();
     const completedAt = now.toISOString();
     const expiresAt = new Date(
-      now.getTime() + 90 * 24 * 60 * 60 * 1000
+      now.getTime() + 180 * 24 * 60 * 60 * 1000
     ).toISOString();
 
     let updateRes = await adminSupabase
@@ -135,7 +135,7 @@ export async function POST(
       emailWarning = "Email provider is not configured; email skipped.";
     }
 
-    await syncOrderToSheet(orderId, "phase2_approved");
+    scheduleOrderSheetSync(orderId, "phase2_approved");
 
     return NextResponse.json({
       completedAt,

@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
   paid_at timestamptz,
   paid_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   phase2_reminder_sent_at timestamptz,
+  expiry_backup_reminder_sent_at timestamptz,
   expires_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -248,7 +249,7 @@ BEGIN
   END IF;
 
   IF NEW.status = 'completed' AND (OLD.status IS DISTINCT FROM 'completed') AND NEW.expires_at IS NULL THEN
-    NEW.expires_at := COALESCE(NEW.completed_at, now()) + interval '90 days';
+    NEW.expires_at := COALESCE(NEW.completed_at, now()) + interval '6 months';
   END IF;
 
   RETURN NEW;

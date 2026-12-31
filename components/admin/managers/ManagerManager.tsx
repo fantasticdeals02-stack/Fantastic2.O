@@ -766,7 +766,7 @@ export default function ManagerManager({
                     <option value="oldest">Date (Oldest First)</option>
                     <option value="amount_desc">Amount: High to Low</option>
                     <option value="amount_asc">Amount: Low to High</option>
-                    <option value="near_expiry">Near Expiry (90d)</option>
+                    <option value="near_expiry">Near 6-Month Retention</option>
                   </Select>
                 </div>
               </div>

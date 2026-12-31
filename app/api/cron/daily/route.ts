@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
-import { isEmailConfigured, sendPhase2ReminderEmail } from "@/lib/email";
-import { deleteOrdersFromSheet } from "@/lib/sheet-sync";
+import {
+  isEmailConfigured,
+  sendExpiryBackupReminderEmail,
+  sendPhase2ReminderEmail,
+} from "@/lib/email";
+import { deleteFromCloudinary, isCloudinaryUrl } from "@/lib/cloudinary";
 import { SCREENSHOT_BUCKET } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -109,78 +113,81 @@ async function runDailyJobs() {
   }
 
   // -------------------------------------------------------------------------
-  // 2. 90-Day Auto-Expiry Cleanup (DB records + Storage screenshots)
-  // -------------------------------------------------------------------------
-  let expiredOrdersDeleted = 0;
-  let screenshotsDeleted = 0;
-  const expiryErrors: string[] = [];
+  // 2. 7-Day Pre-Cleanup Backup Reminder to Admins (before 120-day erasure)
+  // =========================================================================
+  let backupRemindersSent = 0;
+  const in7DaysIso = new Date(
+    now.getTime() + 7 * 24 * 60 * 60 * 1000
+  ).toISOString();
 
-  const { data: expiredOrders, error: expiryQueryErr } = await adminSupabase
-    .from("orders")
-    .select(
-      "id, order_id_screenshot_path, delivered_screenshot_path, live_review_screenshot_path, seller_feedback_screenshot_path"
-    )
-    .eq("status", "completed")
-    .not("expires_at", "is", null)
-    .lte("expires_at", nowIso);
-
-  if (expiryQueryErr) {
-    expiryErrors.push(`Query error: ${expiryQueryErr.message}`);
-  } else if (expiredOrders && expiredOrders.length > 0) {
-    const pathsToDelete: string[] = [];
-    const orderIdsToDelete: string[] = [];
-
-    for (const row of expiredOrders as any[]) {
-      orderIdsToDelete.push(row.id);
-      for (const path of [
-        row.order_id_screenshot_path,
-        row.delivered_screenshot_path,
-        row.live_review_screenshot_path,
-        row.seller_feedback_screenshot_path,
-      ]) {
-        if (typeof path === "string" && path.trim().length > 0) {
-          pathsToDelete.push(path);
-        }
-      }
-    }
-
-    if (pathsToDelete.length > 0) {
-      // Remove storage objects in batches of 100
-      for (let i = 0; i < pathsToDelete.length; i += 100) {
-        const batch = pathsToDelete.slice(i, i + 100);
-        const { error: storageErr } = await adminSupabase.storage
-          .from(SCREENSHOT_BUCKET)
-          .remove(batch);
-        if (storageErr) {
-          expiryErrors.push(`Storage delete error: ${storageErr.message}`);
-        } else {
-          screenshotsDeleted += batch.length;
-        }
-      }
-    }
-
-    const { error: deleteErr } = await adminSupabase
+  if (isEmailConfigured()) {
+    const { data: soonExpiring, error: soonErr } = await adminSupabase
       .from("orders")
-      .delete()
-      .in("id", orderIdsToDelete);
+      .select("id, expires_at")
+      .gt("expires_at", nowIso)
+      .lte("expires_at", in7DaysIso)
+      .is("expiry_backup_reminder_sent_at", null)
+      .order("expires_at", { ascending: true });
 
-    if (deleteErr) {
-      expiryErrors.push(`Order delete error: ${deleteErr.message}`);
-    } else {
-      expiredOrdersDeleted = orderIdsToDelete.length;
-      await deleteOrdersFromSheet(orderIdsToDelete);
+    if (!soonErr && soonExpiring && soonExpiring.length > 0) {
+      const { data: admins } = await adminSupabase
+        .from("profiles")
+        .select("email, full_name")
+        .eq("role", "admin");
+
+      const earliestDate = new Date(
+        (soonExpiring[0] as any).expires_at
+      ).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+
+      let anyAdminNotified = false;
+      for (const admin of (admins ?? []) as any[]) {
+        if (!admin.email) continue;
+        const emailRes = await sendExpiryBackupReminderEmail({
+          toEmail: admin.email,
+          adminName: admin.full_name,
+          expiringCount: soonExpiring.length,
+          earliestExpiryDate: earliestDate,
+        });
+        if (emailRes.ok) {
+          backupRemindersSent++;
+          anyAdminNotified = true;
+        } else {
+          reminderErrors.push(
+            `Admin backup reminder (${admin.email}): ${emailRes.error}`
+          );
+        }
+      }
+
+      if (anyAdminNotified) {
+        const notifiedIds = soonExpiring.map((o: any) => o.id);
+        await adminSupabase
+          .from("orders")
+          .update({ expiry_backup_reminder_sent_at: nowIso })
+          .in("id", notifiedIds);
+      }
     }
   }
 
+  // =========================================================================
+  // 3. Auto-Deletion Disabled Globally (6-Month Retention Window)
+  //    Orders, Cloudinary screenshots, and Google Sheet rows are NEVER
+  //    auto-deleted. Admins receive the 7-day advance reminder above to
+  //    download offline Excel (.xlsx) backups anytime.
+  // =========================================================================
   return {
-    ok: reminderErrors.length === 0 && expiryErrors.length === 0,
+    ok: reminderErrors.length === 0,
     ranAt: nowIso,
     remindersSent,
     remindersFailed,
-    expiredOrdersDeleted,
-    screenshotsDeleted,
+    backupRemindersSent,
+    expiredOrdersDeleted: 0,
+    screenshotsDeleted: 0,
+    autoDeletionEnabled: false,
     ...(reminderErrors.length > 0 ? { reminderErrors } : {}),
-    ...(expiryErrors.length > 0 ? { expiryErrors } : {}),
   };
 }
 

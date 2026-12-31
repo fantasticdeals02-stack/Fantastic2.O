@@ -245,3 +245,34 @@ export async function sendPhase2ReminderEmail(params: {
     `,
   });
 }
+
+export async function sendExpiryBackupReminderEmail(params: {
+  toEmail: string;
+  adminName?: string | null;
+  expiringCount: number;
+  earliestExpiryDate: string;
+}): Promise<{ ok: boolean; error: string | null }> {
+  const adminUrl = `${getAppUrl()}/admin/status`;
+  const greeting = params.adminName ? `Hi ${params.adminName},` : "Hi Admin,";
+
+  return sendEmail({
+    to: params.toEmail,
+    subject: `6-Month Backup Reminder: ${params.expiringCount} Order${params.expiringCount === 1 ? "" : "s"} Reaching 6-Month Archive Window`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #111827; line-height: 1.6;">
+        <h2 style="color: #b45309; margin-bottom: 12px;">7-Day Advance Backup Reminder (6-Month Window)</h2>
+        <p>${greeting}</p>
+        <p><strong>${params.expiringCount}</strong> completed order${params.expiringCount === 1 ? "" : "s"} will reach the <strong>6-month archive milestone</strong> starting on <strong>${params.earliestExpiryDate}</strong>.</p>
+        <div style="background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 14px 16px; margin: 16px 0; color: #92400e;">
+          <strong>Recommended Action:</strong> Download your local offline Excel backup (<code>.xlsx</code> with all text + embedded screenshots, no external links required) to keep a permanent offline copy.
+        </div>
+        <p style="margin: 20px 0;">
+          <a href="${adminUrl}" style="display: inline-block; background: #1f6f5f; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 6px; font-weight: 600;">
+            Open Admin Portal &amp; Download Backup
+          </a>
+        </p>
+        <p style="color: #6b7280; font-size: 13px; margin-top: 24px;">Your Google Sheet text ledger is never deleted automatically. — Fantastic 2.0</p>
+      </div>
+    `,
+  });
+}

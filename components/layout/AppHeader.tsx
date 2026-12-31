@@ -160,6 +160,7 @@ export default function AppHeader({
         onClose={() => setSettingsOpen(false)}
         userDisplay={userDisplay}
         userEmail={userEmail}
+        roleLabel={roleLabel}
       />
     </>
   );

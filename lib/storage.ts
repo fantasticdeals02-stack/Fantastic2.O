@@ -85,6 +85,25 @@ export async function uploadOrderScreenshot(
     return { path: null, error: "Compressed image still exceeds 5 MB limit." };
   }
 
+  // Prefer Cloudinary (efficient low-storage private upload)
+  try {
+    const fd = new FormData();
+    fd.append("file", fileToUpload, fileToUpload.name);
+    const res = await fetch("/api/uploads/cloudinary", {
+      method: "POST",
+      body: fd,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && typeof json.path === "string" && json.path) {
+      return { path: json.path, error: null };
+    }
+    if (!json.fallback) {
+      return { path: null, error: json.error ?? "Upload failed." };
+    }
+  } catch {
+    // Fall through to Supabase Storage if Cloudinary route is unavailable
+  }
+
   const safeName = fileToUpload.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   const uuid = crypto.randomUUID();
   const objectPath = `${userId}/${uuid}-${safeName}`;
@@ -108,6 +127,14 @@ export async function deleteOrderScreenshot(
   path: string
 ): Promise<void> {
   if (!path) return;
+  if (path.startsWith("https://res.cloudinary.com/") || path.startsWith("http://res.cloudinary.com/")) {
+    await fetch("/api/uploads/cloudinary", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path }),
+    }).catch(() => {});
+    return;
+  }
   await supabase.storage.from(SCREENSHOT_BUCKET).remove([path]);
 }
 
@@ -117,6 +144,13 @@ export async function getSignedScreenshotUrl(
   expiresInSeconds = 600
 ): Promise<string | null> {
   if (!path) return null;
+  if (path.startsWith("https://res.cloudinary.com/") || path.startsWith("http://res.cloudinary.com/")) {
+    if (typeof window === "undefined") {
+      const { signCloudinaryUrl } = await import("@/lib/cloudinary");
+      return signCloudinaryUrl(path);
+    }
+    return path;
+  }
   const { data, error } = await supabase.storage
     .from(SCREENSHOT_BUCKET)
     .createSignedUrl(path, expiresInSeconds);

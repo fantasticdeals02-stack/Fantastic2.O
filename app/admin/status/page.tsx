@@ -36,7 +36,7 @@ export default async function AdminStatusPage() {
     <div className="space-y-6">
       <PageHeader
         title="Status"
-        subtitle="Filter Approved (Phase 1 / Both Phases), Paid, and Rejected orders, and track 90-day auto-expiry."
+        subtitle="Filter Approved (Phase 1 / Both Phases), Paid, and Rejected orders, and track 6-month retention timeline."
       />
 
       {error ? (

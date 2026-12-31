@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { logStaffActivity } from "@/lib/audit";
 import { logBuyerEvent } from "@/lib/buyer-log";
-import { syncOrderToSheet } from "@/lib/sheet-sync";
+import { scheduleOrderSheetSync } from "@/lib/sheet-sync";
 import { isEmailConfigured, sendOrderRejectedEmail } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthContext } from "@/lib/supabase/auth";
@@ -155,7 +155,7 @@ export async function POST(
       emailWarning = "Email provider is not configured; email skipped.";
     }
 
-    await syncOrderToSheet(orderId, "rejected");
+    scheduleOrderSheetSync(orderId, "rejected");
 
     return NextResponse.json({
       ok: true,

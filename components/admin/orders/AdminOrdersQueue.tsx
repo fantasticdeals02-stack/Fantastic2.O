@@ -391,7 +391,7 @@ export default function AdminOrdersQueue({
             >
               <option value="latest">Latest First</option>
               <option value="date">Date (Oldest First)</option>
-              <option value="near_expiry">Near Expiry (90-Day Timeline)</option>
+              <option value="near_expiry">Near 6-Month Retention</option>
             </Select>
           </div>
         )}

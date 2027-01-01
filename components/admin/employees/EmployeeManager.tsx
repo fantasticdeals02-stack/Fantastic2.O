@@ -6,6 +6,7 @@ import {
   AlertCircle,
   Award,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Mail,
   Search,
@@ -97,6 +98,9 @@ export default function EmployeeManager({
   activityLogMigrationNeeded = false,
 }: EmployeeManagerProps) {
   const [activeTab, setActiveTab] = useState<"team" | "activity">("team");
+  const [expandedEmployeeId, setExpandedEmployeeId] = useState<string | null>(
+    null
+  );
   const [employeeSort, setEmployeeSort] = useState<
     "overall_credits" | "monthly_credits" | "newest"
   >("overall_credits");
@@ -452,111 +456,158 @@ export default function EmployeeManager({
                     emp.last_active_at || emp.last_sign_in_at || null;
                   const credits = getEmployeeCredits(emp);
                   const isTopRated = topRatedEmployeeId === emp.id;
+                  const isExpanded = expandedEmployeeId === emp.id;
 
                   return (
                     <div
                       key={emp.id}
-                      className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                        isTopRated
-                          ? "bg-accent-soft/30 hover:bg-accent-soft/50"
-                          : "hover:bg-surface-2/60"
+                      className={`transition-colors ${
+                        isTopRated ? "bg-accent-soft/20" : ""
                       }`}
                     >
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-sm font-semibold text-foreground truncate">
-                            {emp.full_name || emp.email}
+                      {/* Clickable Employee Row */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedEmployeeId((prev) =>
+                            prev === emp.id ? null : emp.id
+                          )
+                        }
+                        aria-expanded={isExpanded}
+                        className="w-full text-left p-4 flex items-center justify-between gap-3 hover:bg-surface-2/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="text-sm font-semibold text-foreground truncate">
+                              {emp.full_name || emp.email}
+                            </p>
+
+                            {isTopRated && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft border border-warning/35 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+                                <Trophy className="w-3 h-3" />
+                                Top Rated
+                                {employeeSort === "monthly_credits"
+                                  ? " (Monthly)"
+                                  : " (Overall)"}
+                              </span>
+                            )}
+
+                            {empStatus === "active" && (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft border border-success/30 px-2.5 py-0.5 text-[11px] font-semibold text-success">
+                                <span className="w-1.5 h-1.5 rounded-full bg-success" />
+                                Active
+                              </span>
+                            )}
+
+                            {empStatus === "joined" && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft border border-border px-2.5 py-0.5 text-[11px] font-semibold text-accent">
+                                <UserCheck className="w-3 h-3" />
+                                Joined
+                              </span>
+                            )}
+
+                            {empStatus === "invited" && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft border border-warning/30 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+                                <Mail className="w-3 h-3" />
+                                Invited
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="text-xs text-muted inline-flex items-center gap-1.5 break-all">
+                            <Mail className="w-3.5 h-3.5 text-faint flex-shrink-0" />
+                            <span>{emp.email}</span>
                           </p>
 
-                          {isTopRated && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft border border-warning/35 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
-                              <Trophy className="w-3 h-3" />
-                              Top Rated
-                              {employeeSort === "monthly_credits"
-                                ? " (Monthly)"
-                                : " (Overall)"}
+                          <div className="flex items-center gap-3 flex-wrap text-[11px] text-faint">
+                            <span>Added {formatDate(emp.created_at)}</span>
+                            <span
+                              suppressHydrationWarning
+                              className="inline-flex items-center gap-1"
+                            >
+                              <Clock className="w-3 h-3" />
+                              {empStatus !== "invited"
+                                ? `Last active: ${formatLastActive(lastActiveIso)}`
+                                : "Waiting for first login"}
                             </span>
-                          )}
-
-                          {empStatus === "active" && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft border border-success/30 px-2.5 py-0.5 text-[11px] font-semibold text-success">
-                              <span className="w-1.5 h-1.5 rounded-full bg-success" />
-                              Active
-                            </span>
-                          )}
-
-                          {empStatus === "joined" && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft border border-border px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-                              <UserCheck className="w-3 h-3" />
-                              Joined
-                            </span>
-                          )}
-
-                          {empStatus === "invited" && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft border border-warning/30 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
-                              <Mail className="w-3 h-3" />
-                              Invited
-                            </span>
-                          )}
+                          </div>
                         </div>
 
-                        <p className="text-xs text-muted inline-flex items-center gap-1.5 break-all">
-                          <Mail className="w-3.5 h-3.5 text-faint flex-shrink-0" />
-                          <span>{emp.email}</span>
-                        </p>
-
-                        {/* Credit Points Pills: Overall + Monthly */}
-                        <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                          <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-soft border border-accent/25 px-2.5 py-1 text-xs font-semibold text-accent font-mono tabular-nums">
-                            <Award className="w-3.5 h-3.5" />
-                            Overall: {credits.totalPoints} pts
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <span className="hidden sm:inline text-xs text-muted">
+                            {isExpanded ? "Hide credits" : "View credits"}
                           </span>
-                          <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-2 border border-border px-2.5 py-1 text-xs font-semibold text-foreground font-mono tabular-nums">
-                            This Month: {credits.monthlyPoints} pts
-                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-muted transition-transform duration-200 ${
+                              isExpanded ? "rotate-180 text-accent" : ""
+                            }`}
+                          />
                         </div>
+                      </button>
 
-                        <div className="flex items-center gap-3 flex-wrap text-[11px] text-faint">
-                          <span>Added {formatDate(emp.created_at)}</span>
-                          <span
-                            suppressHydrationWarning
-                            className="inline-flex items-center gap-1"
-                          >
-                            <Clock className="w-3 h-3" />
-                            {empStatus !== "invited"
-                              ? `Last active: ${formatLastActive(lastActiveIso)}`
-                              : "Waiting for first login"}
-                          </span>
+                      {/* Expanded Employee Credit Points & Actions Panel */}
+                      {isExpanded && (
+                        <div className="px-4 pb-4 pt-3 border-t border-border/70 bg-surface-2/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+                            <div className="rounded-lg border border-border bg-surface px-4 py-3">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted">
+                                Monthly Credit Points ({currentMonthLabel})
+                              </p>
+                              <p className="text-xl font-semibold font-mono tabular-nums text-accent mt-1">
+                                {credits.monthlyPoints} pts
+                              </p>
+                              <p className="text-[11px] text-faint mt-0.5">
+                                {credits.monthlyForms}{" "}
+                                {credits.monthlyForms === 1 ? "form" : "forms"}{" "}
+                                this month · resets on 1st
+                              </p>
+                            </div>
+
+                            <div className="rounded-lg border border-border bg-surface px-4 py-3">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted">
+                                Total Credit Points (Since{" "}
+                                {formatDate(emp.created_at)})
+                              </p>
+                              <p className="text-xl font-semibold font-mono tabular-nums text-foreground mt-1">
+                                {credits.totalPoints} pts
+                              </p>
+                              <p className="text-[11px] text-faint mt-0.5">
+                                {credits.totalForms}{" "}
+                                {credits.totalForms === 1 ? "form" : "forms"}{" "}
+                                overall · 2 pts/form
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => {
+                                setActorFilter(emp.email);
+                                setActiveTab("activity");
+                              }}
+                              className="flex-1 sm:flex-initial"
+                            >
+                              <Activity className="w-3.5 h-3.5" />
+                              View Activity
+                            </Button>
+
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => {
+                                setRemoveError(null);
+                                setRemoveTarget(emp);
+                              }}
+                              className="flex-1 sm:flex-initial"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                              Remove Access
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => {
-                            setActorFilter(emp.email);
-                            setActiveTab("activity");
-                          }}
-                          className="flex-1 sm:flex-initial"
-                        >
-                          <Activity className="w-3.5 h-3.5" />
-                          View Activity
-                        </Button>
-
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => {
-                            setRemoveError(null);
-                            setRemoveTarget(emp);
-                          }}
-                          className="flex-1 sm:flex-initial"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                          Remove Access
-                        </Button>
-                      </div>
+                      )}
                     </div>
                   );
                 })}

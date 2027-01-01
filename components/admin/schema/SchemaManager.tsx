@@ -5,6 +5,7 @@ import { AlertCircle, RefreshCw, X } from "lucide-react";
 import ConfirmDialog from "@/components/admin/schema/ConfirmDialog";
 import BuyerOptionsPreview from "@/components/admin/schema/BuyerOptionsPreview";
 import FormOptionsEditor from "@/components/admin/schema/FormOptionsEditor";
+import ProductWantedEditor from "@/components/admin/schema/ProductWantedEditor";
 import SchemaStats from "@/components/admin/schema/SchemaStats";
 import SchemaTable from "@/components/admin/schema/SchemaTable";
 import SchemaToolbar from "@/components/admin/schema/SchemaToolbar";
@@ -55,9 +56,9 @@ export default function SchemaManager({
 }: SchemaManagerProps) {
   const supabase = createClient();
 
-  const [editorTab, setEditorTab] = useState<"catalog" | "dropdowns">(
-    "catalog"
-  );
+  const [editorTab, setEditorTab] = useState<
+    "catalog" | "product_wanted" | "dropdowns"
+  >("catalog");
   const [brands, setBrands] = useState<SchemaBrandNode[]>(initialBrands);
   const [formOptions, setFormOptions] =
     useState<FormOption[]>(initialFormOptions);
@@ -703,6 +704,19 @@ export default function SchemaManager({
           <button
             type="button"
             role="tab"
+            aria-selected={editorTab === "product_wanted"}
+            onClick={() => setEditorTab("product_wanted")}
+            className={`whitespace-nowrap px-4 py-2.5 text-sm border-b-2 transition-colors ${
+              editorTab === "product_wanted"
+                ? "border-accent text-accent font-semibold"
+                : "border-transparent text-muted font-medium hover:text-foreground hover:border-border-strong"
+            }`}
+          >
+            Product Wanted
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={editorTab === "dropdowns"}
             onClick={() => setEditorTab("dropdowns")}
             className={`whitespace-nowrap px-4 py-2.5 text-sm border-b-2 transition-colors ${
@@ -747,6 +761,17 @@ export default function SchemaManager({
         <FormOptionsEditor
           initialOptions={formOptions}
           onToast={showToast}
+        />
+      ) : editorTab === "product_wanted" ? (
+        <ProductWantedEditor
+          brands={brands}
+          onAddProduct={handleConfirmAddProduct}
+          onRenameProduct={handleRenameProduct}
+          onToggleProductHidden={handleToggleProductHidden}
+          onDeleteProduct={(brand, product) =>
+            setPendingConfirm({ kind: "delete-product", brand, product })
+          }
+          validateProductName={validateProductName}
         />
       ) : (
         <>

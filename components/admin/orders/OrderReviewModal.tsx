@@ -103,7 +103,10 @@ export default function OrderReviewModal({
       ) => {
         if (!storedPath) return null;
         if (storedPath.startsWith("http://") || storedPath.startsWith("https://")) {
-          return `/api/screenshots/${order.id}/${kind}`;
+          if (storedPath.includes("/image/authenticated/")) {
+            return `/api/screenshots/${order.id}/${kind}`;
+          }
+          return storedPath;
         }
         return getAdminOrderScreenshotUrl(supabase, storedPath);
       };

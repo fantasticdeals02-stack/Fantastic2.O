@@ -110,9 +110,9 @@ export function extractCloudinaryPublicId(url: string): string | null {
 }
 
 /**
- * Uploads an image privately (`type: "authenticated"`) to Cloudinary with
- * efficient incoming compression (max 1600px, auto quality & format).
- * Returns the canonical UNSIGNED private URL to store in Supabase DB.
+ * Uploads an image to Cloudinary with efficient incoming compression
+ * (max 1600px, auto quality & format) and returns the direct HTTPS URL
+ * to store in Supabase DB and Google Sheets.
  */
 export async function uploadToCloudinary(params: {
   buffer: Buffer;
@@ -130,7 +130,6 @@ export async function uploadToCloudinary(params: {
     folder: params.folder,
     timestamp,
     transformation,
-    type: "authenticated",
   };
 
   const signature = signUploadParams(signParams);
@@ -144,7 +143,6 @@ export async function uploadToCloudinary(params: {
   formData.append("timestamp", timestamp);
   formData.append("folder", params.folder);
   formData.append("transformation", transformation);
-  formData.append("type", "authenticated");
   formData.append("signature", signature);
 
   const res = await fetch(
@@ -163,9 +161,7 @@ export async function uploadToCloudinary(params: {
     };
   }
 
-  // Strip the temporary s--...-- signature so the stored URL is private/locked
-  const canonicalUrl = String(json.secure_url).replace(/\/s--[^/]+--\//, "/");
-  return { url: canonicalUrl, error: null };
+  return { url: String(json.secure_url), error: null };
 }
 
 /**

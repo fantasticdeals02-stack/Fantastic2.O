@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { isCloudinaryUrl, signCloudinaryUrl } from "@/lib/cloudinary";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const SHEET_SYNC_DELAY_MS = 5000;
@@ -63,29 +64,19 @@ export interface SheetSyncReport {
   sheetOnlyCount: number;
 }
 
-function getAppBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
-  if (configured && !configured.includes("localhost") && !configured.includes("127.0.0.1")) {
-    return configured;
-  }
-  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  if (vercelProd) {
-    return `https://${vercelProd.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
-  }
-  const vercelUrl = process.env.VERCEL_URL?.trim();
-  if (vercelUrl) {
-    return `https://${vercelUrl.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
-  }
-  return "https://fantastic2-o.vercel.app";
-}
-
-function buildProtectedScreenshotUrl(
-  orderId: string,
-  kind: "order" | "delivered" | "review" | "seller-feedback",
+function buildDirectScreenshotUrl(
   storedPath: string | null | undefined
 ): string {
   if (!storedPath || !storedPath.trim()) return "";
-  return `${getAppBaseUrl()}/api/screenshots/${orderId}/${kind}`;
+  const trimmed = storedPath.trim();
+  if (isCloudinaryUrl(trimmed)) {
+    // Public /image/upload/ returns as-is; legacy /image/authenticated/ gets a direct signed URL
+    return signCloudinaryUrl(trimmed) || trimmed;
+  }
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+  return "";
 }
 
 function getStatusLabel(row: any): string {
@@ -125,27 +116,17 @@ function mapRowToSheetPayload(
     order_amount: Number(r.order_amount ?? 0),
     order_number: r.order_number ?? "",
     order_link: r.order_link ?? "",
-    order_screenshot_url: buildProtectedScreenshotUrl(
-      r.id,
-      "order",
-      r.order_id_screenshot_path
-    ),
+    order_screenshot_url: buildDirectScreenshotUrl(r.order_id_screenshot_path),
     approved_at: r.approved_at ?? "",
     phase2_submitted_at: r.phase2_submitted_at ?? "",
     live_review_link: r.live_review_link ?? "",
-    delivered_screenshot_url: buildProtectedScreenshotUrl(
-      r.id,
-      "delivered",
+    delivered_screenshot_url: buildDirectScreenshotUrl(
       r.delivered_screenshot_path
     ),
-    review_screenshot_url: buildProtectedScreenshotUrl(
-      r.id,
-      "review",
+    review_screenshot_url: buildDirectScreenshotUrl(
       r.live_review_screenshot_path
     ),
-    seller_feedback_screenshot_url: buildProtectedScreenshotUrl(
-      r.id,
-      "seller-feedback",
+    seller_feedback_screenshot_url: buildDirectScreenshotUrl(
       r.seller_feedback_screenshot_path
     ),
     completed_at: r.completed_at ?? "",

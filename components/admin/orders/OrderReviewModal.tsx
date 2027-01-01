@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -27,6 +27,36 @@ import {
 } from "@/lib/queries/admin";
 import { createClient } from "@/lib/supabase/client";
 import type { AdminOrderItem, OrderStatus } from "@/types/db";
+
+const REJECTION_NOTE_TEMPLATES = [
+  {
+    key: "order_id_wrong",
+    label: "Order ID Wrong",
+    note: "Your order submission has been rejected because the Order ID entered does not match the marketplace order details or screenshot provided. Please double-check your exact Order ID from your order history and resubmit the form with the correct Order ID.",
+  },
+  {
+    key: "screenshot_wrong",
+    label: "Screenshot Wrong",
+    note: "Your order submission has been rejected because the uploaded screenshot is incorrect, unclear, cropped, or does not match the submitted order details. Please upload a clear, full-screen screenshot clearly showing the Order ID, product name, order amount, and status, then resubmit.",
+  },
+  {
+    key: "invalid_seller",
+    label: "Invalid Seller Detected",
+    note: "Your order submission has been rejected because the order was placed with an unauthorized or invalid seller that is not eligible for this deal. Please verify the approved seller name before placing an order and ensure future orders are purchased only from the specified seller.",
+  },
+  {
+    key: "incorrect_order_form",
+    label: "Incorrect Order Form",
+    note: "Your order submission has been rejected because multiple details in the submitted order form (such as Brand, Product, ASIN, Order Amount, Platform, or Manager) are incorrect or do not match the actual order. Please review all required fields carefully and submit a fresh order form with accurate information.",
+  },
+  {
+    key: "custom",
+    label: "Custom",
+    note: "",
+  },
+] as const;
+
+type RejectTemplateKey = (typeof REJECTION_NOTE_TEMPLATES)[number]["key"];
 
 interface OrderReviewModalProps {
   order: AdminOrderItem | null;
@@ -78,7 +108,10 @@ export default function OrderReviewModal({
   const [loadingImage, setLoadingImage] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmReject, setConfirmReject] = useState(false);
+  const [selectedRejectTemplate, setSelectedRejectTemplate] =
+    useState<RejectTemplateKey>("custom");
   const [rejectionNote, setRejectionNote] = useState("");
+  const rejectionTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [confirmPaid, setConfirmPaid] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
@@ -89,6 +122,7 @@ export default function OrderReviewModal({
     setSignedUrl(null);
     setPhase2Urls({ delivered: null, liveReview: null, sellerFeedback: null });
     setConfirmReject(false);
+    setSelectedRejectTemplate("custom");
     setRejectionNote("");
     setConfirmPaid(false);
     setError(null);
@@ -711,13 +745,14 @@ export default function OrderReviewModal({
         onClose={() => {
           if (!busy) {
             setConfirmReject(false);
+            setSelectedRejectTemplate("custom");
             setRejectionNote("");
             setError(null);
           }
         }}
         disableEscape={busy}
         labelledBy="reject-order-popup-title"
-        className="max-w-md overflow-hidden"
+        className="max-w-lg overflow-hidden"
       >
         <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-border">
           <div className="space-y-1">
@@ -737,6 +772,7 @@ export default function OrderReviewModal({
             disabled={busy}
             onClick={() => {
               setConfirmReject(false);
+              setSelectedRejectTemplate("custom");
               setRejectionNote("");
               setError(null);
             }}
@@ -759,9 +795,46 @@ export default function OrderReviewModal({
           )}
 
           <p className="text-xs text-muted">
-            Enter a reason for rejecting this order. This note will be emailed
-            to the buyer and shown in their <strong>Rejected</strong> tab.
+            Select a rejection template or write a custom reason below. This note
+            will be emailed to the buyer and shown in their{" "}
+            <strong>Rejected</strong> tab.
           </p>
+
+          <div>
+            <p className="block text-xs font-semibold uppercase tracking-[0.04em] text-muted mb-2">
+              Quick Templates
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {REJECTION_NOTE_TEMPLATES.map((tpl) => {
+                const active = selectedRejectTemplate === tpl.key;
+                return (
+                  <button
+                    key={tpl.key}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setSelectedRejectTemplate(tpl.key);
+                      if (tpl.key === "custom") {
+                        setRejectionNote("");
+                      } else {
+                        setRejectionNote(tpl.note);
+                      }
+                      setTimeout(() => {
+                        rejectionTextareaRef.current?.focus();
+                      }, 0);
+                    }}
+                    className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      active
+                        ? "border-danger bg-danger-soft text-danger font-semibold"
+                        : "border-border bg-surface text-muted hover:text-foreground hover:bg-surface-2"
+                    }`}
+                  >
+                    {tpl.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <div>
             <label
@@ -771,13 +844,21 @@ export default function OrderReviewModal({
               Rejection Note <span className="text-danger">*</span>
             </label>
             <textarea
+              ref={rejectionTextareaRef}
               id="rejection-note-input"
-              rows={4}
+              rows={5}
               autoFocus
               required
               value={rejectionNote}
-              onChange={(e) => setRejectionNote(e.target.value)}
-              placeholder="e.g. Order screenshot is blurry, ASIN mismatch, or incorrect order amount..."
+              onChange={(e) => {
+                const val = e.target.value;
+                setRejectionNote(val);
+                const matched = REJECTION_NOTE_TEMPLATES.find(
+                  (t) => t.key !== "custom" && t.note === val
+                );
+                setSelectedRejectTemplate(matched ? matched.key : "custom");
+              }}
+              placeholder="Select a template above or type a custom rejection reason..."
               className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-sm text-foreground placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-ring"
             />
           </div>
@@ -790,6 +871,7 @@ export default function OrderReviewModal({
             disabled={busy}
             onClick={() => {
               setConfirmReject(false);
+              setSelectedRejectTemplate("custom");
               setRejectionNote("");
               setError(null);
             }}

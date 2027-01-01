@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Settings } from "lucide-react";
+import { HelpCircle, Settings } from "lucide-react";
 import Logo from "@/components/brand/Logo";
 import SettingsModal from "@/components/common/SettingsModal";
 import ThemeToggle from "@/components/common/ThemeToggle";
@@ -127,6 +127,18 @@ export default function AppHeader({
           {/* Right: Actions */}
           <div className="flex items-center gap-2 flex-shrink-0 lg:justify-self-end">
             {!hideThemeToggle && <ThemeToggle />}
+
+            {roleLabel === "Buyer" && (
+              <Link
+                href="/dashboard/faq"
+                aria-label="Open FAQ"
+                title="Frequently Asked Questions"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-md border border-border bg-surface text-muted hover:text-foreground hover:bg-surface-2 transition-colors text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <HelpCircle className="w-4 h-4 text-accent" />
+                <span className="hidden sm:inline">FAQ</span>
+              </Link>
+            )}
 
             {iconOnlySettings ? (
               <button

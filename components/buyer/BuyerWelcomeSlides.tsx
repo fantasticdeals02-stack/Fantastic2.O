@@ -10,8 +10,6 @@ import {
   Plus,
   X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 
 interface BuyerWelcomeSlidesProps {
   userId: string;
@@ -176,180 +174,176 @@ export default function BuyerWelcomeSlides({
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to Fantastic 2.0"
-      className="fixed inset-0 z-50 bg-background/95 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-[100] bg-[#FAF8F5] text-[#1F1D1A] flex flex-col justify-between overflow-y-auto"
     >
-      <Card className="w-full max-w-2xl overflow-hidden shadow-xl border-border">
-        {/* Top Progress Bar + Skip */}
-        <div className="px-6 py-4 border-b border-border bg-surface-2/60 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            {[0, 1, 2, 3].map((idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setStep(idx)}
-                aria-label={`Go to page ${idx + 1}`}
-                className={`h-2 rounded-full transition-all duration-300 ${
-                  idx === step
-                    ? "w-8 bg-accent"
-                    : idx < step
-                      ? "w-3 bg-accent/50"
-                      : "w-3 bg-border-strong"
-                }`}
-              />
-            ))}
-            <span className="ml-2 text-xs font-mono text-muted">
-              {step + 1} / 4
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleCloseToDashboard}
-            aria-label="Skip welcome guide"
-            className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-foreground px-2 py-1 rounded-md hover:bg-surface-2 transition-colors"
-          >
-            <span>Skip</span>
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {/* Animated Slide Viewport */}
-        <div className="p-6 sm:p-8 min-h-[380px] flex flex-col justify-center">
-          {/* Typewriter Headline */}
-          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground min-h-[2.25rem]">
-            {typedHeadline}
-            <span
-              aria-hidden="true"
-              className={`inline-block w-0.5 h-6 ml-1 align-middle bg-accent ${
-                headlineDone ? "animate-pulse" : ""
+      {/* Top Progress Bar + Skip (full-screen, no site header) */}
+      <div className="w-full max-w-3xl mx-auto px-6 sm:px-10 pt-6 sm:pt-8 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          {[0, 1, 2, 3].map((idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => setStep(idx)}
+              aria-label={`Go to page ${idx + 1}`}
+              className={`h-2 rounded-full transition-all duration-300 ${
+                idx === step
+                  ? "w-9 bg-[#1F6F5F]"
+                  : idx < step
+                    ? "w-3 bg-[#1F6F5F]/45"
+                    : "w-3 bg-[#D8D3C8]"
               }`}
             />
-          </h2>
-
-          {/* Slide Body */}
-          <div
-            key={step}
-            className="mt-5 transition-all duration-300 ease-out animate-in fade-in slide-in-from-right-4"
-          >
-            {step === 0 && (
-              <div className="space-y-5">
-                <p className="text-base text-foreground font-medium">
-                  🎉 Your buyer account is ready!
-                </p>
-                <p className="text-sm sm:text-base text-muted leading-relaxed">
-                  Submit your orders, track approvals in real time, and monitor
-                  your payouts — all from one simple dashboard.
-                </p>
-                <div className="rounded-lg border border-border bg-accent-soft/50 p-4 text-sm text-foreground">
-                  Take 30 seconds to slide through how orders work and the quick
-                  rules so your submissions get approved smoothly on the first
-                  try!
-                </div>
-              </div>
-            )}
-
-            {step === 1 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {HOW_IT_WORKS_STEPS.map((item) => (
-                  <div
-                    key={item.title}
-                    className="rounded-lg border border-border bg-surface-2/50 p-4 space-y-1.5"
-                  >
-                    <p className="text-sm font-semibold text-foreground">
-                      {item.emoji} {item.title}
-                    </p>
-                    <p className="text-xs text-muted leading-relaxed">
-                      {item.desc}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {step === 2 && (
-              <div className="space-y-2.5">
-                {QUICK_RULES.map((rule) => (
-                  <div
-                    key={rule.title}
-                    className="rounded-lg border border-border bg-surface-2/50 px-4 py-3 flex items-start gap-3"
-                  >
-                    <span className="text-base leading-none mt-0.5 flex-shrink-0">
-                      {rule.emoji}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground">
-                        {rule.title}
-                      </p>
-                      <p className="text-xs text-muted mt-0.5 leading-relaxed">
-                        {rule.desc}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {step === 3 && (
-              <div className="space-y-6 py-4 text-center">
-                <p className="text-sm sm:text-base text-muted max-w-md mx-auto leading-relaxed">
-                  You&apos;re all set! We&apos;ve also sent a copy of this guide
-                  to your email for quick reference anytime. Choose where
-                  you&apos;d like to start:
-                </p>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    onClick={handleStartFirstOrder}
-                    className="h-11 px-6 text-sm"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Place My First Order
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={handleCloseToDashboard}
-                    className="h-11 px-6 text-sm"
-                  >
-                    <LayoutDashboard className="w-4 h-4" />
-                    Go to My Dashboard
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
+          ))}
+          <span className="ml-2 text-xs font-mono text-[#6B655D]">
+            {step + 1} / 4
+          </span>
         </div>
 
-        {/* Bottom Slide Controls */}
-        <div className="px-6 py-4 border-t border-border bg-surface-2/60 flex items-center justify-between gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={step === 0}
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back
-          </Button>
+        <button
+          type="button"
+          onClick={handleCloseToDashboard}
+          aria-label="Skip welcome guide"
+          className="inline-flex items-center gap-1 text-xs font-medium text-[#6B655D] hover:text-[#1F1D1A] px-2.5 py-1.5 rounded-md hover:bg-[#EFECE6] transition-colors"
+        >
+          <span>Skip</span>
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
-          {step < 3 ? (
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => setStep((s) => Math.min(3, s + 1))}
-            >
-              Next
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          ) : (
-            <span className="text-xs text-muted">Ready to go 🚀</span>
+      {/* Centered Full-Screen Slide Content */}
+      <div className="w-full max-w-3xl mx-auto px-6 sm:px-10 py-10 flex-1 flex flex-col justify-center">
+        {/* Typewriter Headline */}
+        <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-[#1F1D1A] min-h-[2.75rem] sm:min-h-[3.25rem]">
+          {typedHeadline}
+          <span
+            aria-hidden="true"
+            className={`inline-block w-0.5 h-7 sm:h-9 ml-1 align-middle bg-[#1F6F5F] ${
+              headlineDone ? "animate-pulse" : ""
+            }`}
+          />
+        </h1>
+
+        {/* Slide Body */}
+        <div
+          key={step}
+          className="mt-6 sm:mt-8 transition-all duration-300 ease-out"
+        >
+          {step === 0 && (
+            <div className="space-y-5 max-w-2xl">
+              <p className="text-lg sm:text-xl text-[#1F1D1A] font-medium">
+                🎉 Your buyer account is ready!
+              </p>
+              <p className="text-base sm:text-lg text-[#57524B] leading-relaxed">
+                Submit your orders, track approvals in real time, and monitor
+                your payouts — all from one simple dashboard.
+              </p>
+              <div className="rounded-xl border border-[#E4E0D8] bg-white p-5 text-sm sm:text-base text-[#3D3934] shadow-sm">
+                Take 30 seconds to slide through how orders work and the quick
+                rules so your submissions get approved smoothly on the first
+                try!
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {HOW_IT_WORKS_STEPS.map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-xl border border-[#E4E0D8] bg-white p-5 space-y-2 shadow-sm"
+                >
+                  <p className="text-sm sm:text-base font-semibold text-[#1F1D1A]">
+                    {item.emoji} {item.title}
+                  </p>
+                  <p className="text-xs sm:text-sm text-[#57524B] leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-3">
+              {QUICK_RULES.map((rule) => (
+                <div
+                  key={rule.title}
+                  className="rounded-xl border border-[#E4E0D8] bg-white px-5 py-4 flex items-start gap-3.5 shadow-sm"
+                >
+                  <span className="text-lg leading-none mt-0.5 flex-shrink-0">
+                    {rule.emoji}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm sm:text-base font-semibold text-[#1F1D1A]">
+                      {rule.title}
+                    </p>
+                    <p className="text-xs sm:text-sm text-[#57524B] mt-0.5 leading-relaxed">
+                      {rule.desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-8 py-4">
+              <p className="text-base sm:text-lg text-[#57524B] max-w-xl leading-relaxed">
+                You&apos;re all set! We&apos;ve also sent a copy of this guide
+                to your email for quick reference anytime. Choose where
+                you&apos;d like to start:
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={handleStartFirstOrder}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1F6F5F] hover:bg-[#18594C] text-white font-semibold h-12 px-7 text-sm sm:text-base transition-colors shadow-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  Place My First Order
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCloseToDashboard}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#D8D3C8] bg-white hover:bg-[#F2EFE9] text-[#1F1D1A] font-semibold h-12 px-7 text-sm sm:text-base transition-colors"
+                >
+                  <LayoutDashboard className="w-4 h-4" />
+                  Go to My Dashboard
+                </button>
+              </div>
+            </div>
           )}
         </div>
-      </Card>
+      </div>
+
+      {/* Bottom Slide Navigation */}
+      <div className="w-full max-w-3xl mx-auto px-6 sm:px-10 pb-6 sm:pb-8 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          disabled={step === 0}
+          onClick={() => setStep((s) => Math.max(0, s - 1))}
+          className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium text-[#57524B] hover:text-[#1F1D1A] hover:bg-[#EFECE6] disabled:opacity-35 disabled:pointer-events-none transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back
+        </button>
+
+        {step < 3 ? (
+          <button
+            type="button"
+            onClick={() => setStep((s) => Math.min(3, s + 1))}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1F6F5F] hover:bg-[#18594C] text-white font-semibold px-6 py-2.5 text-sm transition-colors shadow-sm"
+          >
+            Next
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        ) : (
+          <span className="text-xs font-medium text-[#6B655D]">
+            Ready to go 🚀
+          </span>
+        )}
+      </div>
     </div>
   );
 }

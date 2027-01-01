@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  Award,
   CheckCircle2,
   Layers,
   Package,
@@ -15,17 +16,24 @@ import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TableSkeleton } from "@/components/ui/data-table";
 import {
+  computeCreditPointsSummary,
+  getCurrentIstMonthLabel,
+} from "@/lib/credit-points";
+import {
   fetchApprovedPhase1AsinIds,
   fetchAsinOrders,
   fetchBrands,
   fetchProducts,
 } from "@/lib/queries/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getAuthContext } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function EmployeeOrdersPage() {
   const supabase = await createClient();
+  const auth = await getAuthContext();
 
   const [ordersRes, brandsRes, productsRes, approvedPhase1AsinIds] =
     await Promise.all([
@@ -34,6 +42,29 @@ export default async function EmployeeOrdersPage() {
       fetchProducts(supabase),
       fetchApprovedPhase1AsinIds(supabase),
     ]);
+
+  // Fetch this employee's monthly credit points only (resets on 1st of month)
+  let monthlyCreditPoints = 0;
+  const currentMonthLabel = getCurrentIstMonthLabel();
+  if (auth?.userId) {
+    try {
+      const adminSupabase = createAdminClient();
+      const { data: myLogs } = await adminSupabase
+        .from("activity_logs")
+        .select("id, actor_id, actor_email, action, order_id, created_at")
+        .eq("actor_id", auth.userId)
+        .in("action", ["approve_phase1", "approve_phase2", "reject_order"])
+        .limit(2000);
+
+      if (myLogs && myLogs.length > 0) {
+        const summary = computeCreditPointsSummary(myLogs as any[]);
+        monthlyCreditPoints =
+          summary.byActorId.get(auth.userId)?.monthlyPoints ?? 0;
+      }
+    } catch {
+      // Non-blocking
+    }
+  }
 
   const error = ordersRes.error || brandsRes.error || productsRes.error;
   const openOrders = ordersRes.data.filter(
@@ -78,7 +109,24 @@ export default async function EmployeeOrdersPage() {
       />
 
       {!error && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <Card className="p-5 flex items-start justify-between gap-3 border-accent/35 bg-accent-soft/30">
+            <div className="space-y-1 min-w-0">
+              <p className="text-xs font-semibold text-accent">
+                Monthly Credit Points
+              </p>
+              <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                {monthlyCreditPoints}
+              </p>
+              <p className="text-xs text-muted truncate">
+                {currentMonthLabel} · 2 pts/form
+              </p>
+            </div>
+            <div className="w-9 h-9 rounded-md bg-accent text-accent-fg flex items-center justify-center flex-shrink-0">
+              <Award className="w-4 h-4" />
+            </div>
+          </Card>
+
           <Card className="p-5 flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <p className="text-xs font-medium text-muted">Open ASINs</p>

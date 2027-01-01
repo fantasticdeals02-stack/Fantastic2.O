@@ -4,11 +4,13 @@ import { useMemo, useState } from "react";
 import {
   Activity,
   AlertCircle,
+  Award,
   CheckCircle2,
   Clock,
   Mail,
   Search,
   Trash2,
+  Trophy,
   UserCheck,
   UserPlus,
   Users,
@@ -23,6 +25,11 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Toast } from "@/components/ui/toast";
+import {
+  computeCreditPointsSummary,
+  getCurrentIstMonthLabel,
+  isCreditEarningAction,
+} from "@/lib/credit-points";
 import { formatDate, formatINR } from "@/lib/format";
 import type {
   ActivityAction,
@@ -90,9 +97,67 @@ export default function EmployeeManager({
   activityLogMigrationNeeded = false,
 }: EmployeeManagerProps) {
   const [activeTab, setActiveTab] = useState<"team" | "activity">("team");
+  const [employeeSort, setEmployeeSort] = useState<
+    "overall_credits" | "monthly_credits" | "newest"
+  >("overall_credits");
   const [employees, setEmployees] =
     useState<EmployeeProfile[]>(initialEmployees);
   const [logs] = useState<ActivityLogItem[]>(initialLogs);
+
+  const creditSummary = useMemo(
+    () => computeCreditPointsSummary(logs),
+    [logs]
+  );
+
+  const currentMonthLabel = useMemo(() => getCurrentIstMonthLabel(), []);
+
+  const getEmployeeCredits = (emp: EmployeeProfile) => {
+    const byId = creditSummary.byActorId.get(emp.id);
+    if (byId) return byId;
+    const byEmail = creditSummary.byActorEmail.get(emp.email.toLowerCase());
+    if (byEmail) return byEmail;
+    return { totalPoints: 0, monthlyPoints: 0, totalForms: 0, monthlyForms: 0 };
+  };
+
+  const sortedEmployees = useMemo(() => {
+    return [...employees].sort((a, b) => {
+      const ca = getEmployeeCredits(a);
+      const cb = getEmployeeCredits(b);
+      if (employeeSort === "overall_credits") {
+        if (cb.totalPoints !== ca.totalPoints) {
+          return cb.totalPoints - ca.totalPoints;
+        }
+        if (cb.monthlyPoints !== ca.monthlyPoints) {
+          return cb.monthlyPoints - ca.monthlyPoints;
+        }
+      } else if (employeeSort === "monthly_credits") {
+        if (cb.monthlyPoints !== ca.monthlyPoints) {
+          return cb.monthlyPoints - ca.monthlyPoints;
+        }
+        if (cb.totalPoints !== ca.totalPoints) {
+          return cb.totalPoints - ca.totalPoints;
+        }
+      }
+      return (b.created_at ?? "").localeCompare(a.created_at ?? "");
+    });
+  }, [employees, employeeSort, creditSummary]);
+
+  // Top-rated employee based on active credit mode (overall or monthly)
+  const topRatedEmployeeId = useMemo(() => {
+    if (sortedEmployees.length === 0) return null;
+    const metric =
+      employeeSort === "monthly_credits" ? "monthlyPoints" : "totalPoints";
+    let bestId: string | null = null;
+    let bestScore = 0;
+    for (const emp of employees) {
+      const score = getEmployeeCredits(emp)[metric];
+      if (score > bestScore) {
+        bestScore = score;
+        bestId = emp.id;
+      }
+    }
+    return bestScore > 0 ? bestId : null;
+  }, [employees, sortedEmployees, employeeSort, creditSummary]);
 
   // Activity log filters
   const [logSearch, setLogSearch] = useState("");
@@ -163,6 +228,31 @@ export default function EmployeeManager({
       );
     });
   }, [logs, logSearch, actorFilter, actionFilter]);
+
+  const filteredLogCredits = useMemo(() => {
+    let total = 0;
+    let monthly = 0;
+    for (const log of filteredLogs) {
+      const award = creditSummary.logAwards.get(log.id);
+      if (award && award.points > 0) {
+        total += award.points;
+        if (
+          log.created_at &&
+          creditSummary.currentMonthKey &&
+          new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Kolkata",
+            year: "numeric",
+            month: "2-digit",
+          })
+            .format(new Date(log.created_at))
+            .slice(0, 7) === creditSummary.currentMonthKey
+        ) {
+          monthly += award.points;
+        }
+      }
+    }
+    return { total, monthly };
+  }, [filteredLogs, creditSummary]);
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -319,95 +409,158 @@ export default function EmployeeManager({
             description="Invite an employee by email to grant staff access (without buyer contact details)."
           />
         ) : (
-          <div className="bg-surface rounded-lg border border-border overflow-hidden">
-            <div className="divide-y divide-border">
-              {employees.map((emp) => {
-                const empStatus = getEmployeeStatus(emp);
-                const lastActiveIso =
-                  emp.last_active_at || emp.last_sign_in_at || null;
+          <div className="space-y-4">
+            {/* Sort bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface rounded-lg border border-border px-4 py-3">
+              <div className="text-xs text-muted flex items-center gap-2">
+                <Award className="w-4 h-4 text-accent flex-shrink-0" />
+                <span>
+                  <strong>Credit Points:</strong> +2 pts per order form
+                  (Approve or Reject any phase) · Monthly resets on 1st of every
+                  month ({currentMonthLabel}).
+                </span>
+              </div>
+              <div className="w-full sm:w-64 flex-shrink-0">
+                <Select
+                  aria-label="Sort employees by credit points"
+                  value={employeeSort}
+                  onChange={(e) =>
+                    setEmployeeSort(
+                      e.target.value as
+                        | "overall_credits"
+                        | "monthly_credits"
+                        | "newest"
+                    )
+                  }
+                >
+                  <option value="overall_credits">
+                    Sort: Credit Points (Overall)
+                  </option>
+                  <option value="monthly_credits">
+                    Sort: Credit Points (Monthly)
+                  </option>
+                  <option value="newest">Sort: Newest Added</option>
+                </Select>
+              </div>
+            </div>
 
-                return (
-                  <div
-                    key={emp.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-2/60 transition-colors"
-                  >
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-sm font-semibold text-foreground truncate">
-                          {emp.full_name || emp.email}
+            <div className="bg-surface rounded-lg border border-border overflow-hidden">
+              <div className="divide-y divide-border">
+                {sortedEmployees.map((emp) => {
+                  const empStatus = getEmployeeStatus(emp);
+                  const lastActiveIso =
+                    emp.last_active_at || emp.last_sign_in_at || null;
+                  const credits = getEmployeeCredits(emp);
+                  const isTopRated = topRatedEmployeeId === emp.id;
+
+                  return (
+                    <div
+                      key={emp.id}
+                      className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                        isTopRated
+                          ? "bg-accent-soft/30 hover:bg-accent-soft/50"
+                          : "hover:bg-surface-2/60"
+                      }`}
+                    >
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-sm font-semibold text-foreground truncate">
+                            {emp.full_name || emp.email}
+                          </p>
+
+                          {isTopRated && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft border border-warning/35 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+                              <Trophy className="w-3 h-3" />
+                              Top Rated
+                              {employeeSort === "monthly_credits"
+                                ? " (Monthly)"
+                                : " (Overall)"}
+                            </span>
+                          )}
+
+                          {empStatus === "active" && (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft border border-success/30 px-2.5 py-0.5 text-[11px] font-semibold text-success">
+                              <span className="w-1.5 h-1.5 rounded-full bg-success" />
+                              Active
+                            </span>
+                          )}
+
+                          {empStatus === "joined" && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft border border-border px-2.5 py-0.5 text-[11px] font-semibold text-accent">
+                              <UserCheck className="w-3 h-3" />
+                              Joined
+                            </span>
+                          )}
+
+                          {empStatus === "invited" && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft border border-warning/30 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+                              <Mail className="w-3 h-3" />
+                              Invited
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-xs text-muted inline-flex items-center gap-1.5 break-all">
+                          <Mail className="w-3.5 h-3.5 text-faint flex-shrink-0" />
+                          <span>{emp.email}</span>
                         </p>
 
-                        {empStatus === "active" && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft border border-success/30 px-2.5 py-0.5 text-[11px] font-semibold text-success">
-                            <span className="w-1.5 h-1.5 rounded-full bg-success" />
-                            Active
+                        {/* Credit Points Pills: Overall + Monthly */}
+                        <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                          <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-soft border border-accent/25 px-2.5 py-1 text-xs font-semibold text-accent font-mono tabular-nums">
+                            <Award className="w-3.5 h-3.5" />
+                            Overall: {credits.totalPoints} pts
                           </span>
-                        )}
+                          <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-2 border border-border px-2.5 py-1 text-xs font-semibold text-foreground font-mono tabular-nums">
+                            This Month: {credits.monthlyPoints} pts
+                          </span>
+                        </div>
 
-                        {empStatus === "joined" && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft border border-border px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-                            <UserCheck className="w-3 h-3" />
-                            Joined
+                        <div className="flex items-center gap-3 flex-wrap text-[11px] text-faint">
+                          <span>Added {formatDate(emp.created_at)}</span>
+                          <span
+                            suppressHydrationWarning
+                            className="inline-flex items-center gap-1"
+                          >
+                            <Clock className="w-3 h-3" />
+                            {empStatus !== "invited"
+                              ? `Last active: ${formatLastActive(lastActiveIso)}`
+                              : "Waiting for first login"}
                           </span>
-                        )}
-
-                        {empStatus === "invited" && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft border border-warning/30 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
-                            <Mail className="w-3 h-3" />
-                            Invited
-                          </span>
-                        )}
+                        </div>
                       </div>
 
-                      <p className="text-xs text-muted inline-flex items-center gap-1.5 break-all">
-                        <Mail className="w-3.5 h-3.5 text-faint flex-shrink-0" />
-                        <span>{emp.email}</span>
-                      </p>
-
-                      <div className="flex items-center gap-3 flex-wrap text-[11px] text-faint">
-                        <span>Added {formatDate(emp.created_at)}</span>
-                        <span
-                          suppressHydrationWarning
-                          className="inline-flex items-center gap-1"
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setActorFilter(emp.email);
+                            setActiveTab("activity");
+                          }}
+                          className="flex-1 sm:flex-initial"
                         >
-                          <Clock className="w-3 h-3" />
-                          {empStatus !== "invited"
-                            ? `Last active: ${formatLastActive(lastActiveIso)}`
-                            : "Waiting for first login"}
-                        </span>
+                          <Activity className="w-3.5 h-3.5" />
+                          View Activity
+                        </Button>
+
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => {
+                            setRemoveError(null);
+                            setRemoveTarget(emp);
+                          }}
+                          className="flex-1 sm:flex-initial"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Remove Access
+                        </Button>
                       </div>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          setActorFilter(emp.email);
-                          setActiveTab("activity");
-                        }}
-                        className="flex-1 sm:flex-initial"
-                      >
-                        <Activity className="w-3.5 h-3.5" />
-                        View Activity
-                      </Button>
-
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => {
-                          setRemoveError(null);
-                          setRemoveTarget(emp);
-                        }}
-                        className="flex-1 sm:flex-initial"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        Remove Access
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
         ))}
@@ -492,6 +645,23 @@ export default function EmployeeManager({
             </div>
           </div>
 
+          <div className="bg-surface rounded-lg border border-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <Award className="w-4 h-4 text-accent" />
+              <span>
+                Credit Points Summary ({actorFilter ? "Selected Staff" : "All Filtered Logs"}):
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-soft border border-accent/25 px-3 py-1 text-xs font-semibold text-accent font-mono tabular-nums">
+                Overall: {filteredLogCredits.total} pts
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-2 border border-border px-3 py-1 text-xs font-semibold text-foreground font-mono tabular-nums">
+                {currentMonthLabel}: {filteredLogCredits.monthly} pts
+              </span>
+            </div>
+          </div>
+
           {filteredLogs.length === 0 ? (
             <EmptyState
               title="No activity logged yet"
@@ -540,9 +710,29 @@ export default function EmployeeManager({
                       )
                     )}
 
-                    <p className="text-[11px] text-faint">
-                      {formatDate(log.created_at)}
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] text-faint">
+                        {formatDate(log.created_at)}
+                      </p>
+                      {(() => {
+                        const award = creditSummary.logAwards.get(log.id);
+                        if (award && award.points > 0) {
+                          return (
+                            <span className="inline-flex items-center rounded-full bg-success-soft border border-success/30 px-2 py-0.5 text-[11px] font-semibold font-mono text-success">
+                              +{award.points} pts
+                            </span>
+                          );
+                        }
+                        if (award?.alreadyCredited) {
+                          return (
+                            <span className="text-[11px] text-faint font-mono">
+                              0 pts (same order)
+                            </span>
+                          );
+                        }
+                        return null;
+                      })()}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -559,6 +749,9 @@ export default function EmployeeManager({
                         Action
                       </th>
                       <th className="px-4 py-3 text-left text-[12px] font-bold uppercase tracking-[0.04em] text-muted">
+                        Credit Points
+                      </th>
+                      <th className="px-4 py-3 text-left text-[12px] font-bold uppercase tracking-[0.04em] text-muted">
                         Target / Details
                       </th>
                       <th className="px-4 py-3 text-right text-[12px] font-bold uppercase tracking-[0.04em] text-muted">
@@ -570,7 +763,10 @@ export default function EmployeeManager({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-surface">
-                    {filteredLogs.map((log) => (
+                    {filteredLogs.map((log) => {
+                      const award = creditSummary.logAwards.get(log.id);
+                      const isCreditAction = isCreditEarningAction(log.action);
+                      return (
                       <tr
                         key={log.id}
                         className="hover:bg-surface-2/60 transition-colors"
@@ -592,6 +788,23 @@ export default function EmployeeManager({
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           {getActionBadge(log.action)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {award && award.points > 0 ? (
+                            <span className="inline-flex items-center rounded-full bg-success-soft border border-success/30 px-2.5 py-0.5 text-xs font-semibold font-mono text-success">
+                              +{award.points} pts
+                            </span>
+                          ) : award?.alreadyCredited ? (
+                            <span className="text-xs text-faint font-mono">
+                              0 pts (credited)
+                            </span>
+                          ) : isCreditAction ? (
+                            <span className="text-xs text-faint font-mono">
+                              0 pts
+                            </span>
+                          ) : (
+                            <span className="text-xs text-faint">—</span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-sm">
                           {log.asin ? (
@@ -621,7 +834,8 @@ export default function EmployeeManager({
                           {formatDate(log.created_at)}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

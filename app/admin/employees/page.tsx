@@ -36,7 +36,7 @@ export default async function AdminEmployeesPage() {
           "id, actor_id, actor_email, actor_name, actor_role, action, order_id, asin, brand_name, product_name, order_amount, details, created_at"
         )
         .order("created_at", { ascending: false })
-        .limit(200),
+        .limit(2000),
       adminSupabase.auth.admin.listUsers({ perPage: 1000 }),
     ]);
 

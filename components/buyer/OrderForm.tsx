@@ -652,16 +652,21 @@ export default function OrderForm({
                 >
                   <Input
                     id="order-amount"
-                    type="number"
-                    min={0}
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
                     required
                     error={Boolean(
                       touched.orderAmount && fieldErrors.orderAmount
                     )}
                     value={orderAmount}
                     onBlur={() => markTouched("orderAmount")}
-                    onChange={(e) => setOrderAmount(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === "" || /^\d*\.?\d{0,2}$/.test(val)) {
+                        setOrderAmount(val);
+                      }
+                    }}
                     placeholder="0.00"
                     className="font-mono tabular-nums"
                   />

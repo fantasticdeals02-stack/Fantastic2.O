@@ -92,44 +92,25 @@ const QUICK_RULES = [
 ];
 
 export default function BuyerWelcomeSlides({
-  userId,
   buyerName,
   ordersCount,
 }: BuyerWelcomeSlidesProps) {
   const router = useRouter();
-  const storageKey = `f2o_buyer_welcomed_${userId}`;
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(ordersCount === 0);
   const [step, setStep] = useState(0); // 0..3
-  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const seen = localStorage.getItem(storageKey);
-      if (!seen && ordersCount === 0) {
-        setOpen(true);
-      }
-    } catch {
-      // ignore storage errors
+    if (ordersCount > 0) {
+      setOpen(false);
     }
-    setReady(true);
-  }, [storageKey, ordersCount]);
-
-  const markSeen = () => {
-    try {
-      localStorage.setItem(storageKey, "1");
-    } catch {
-      // ignore
-    }
-  };
+  }, [ordersCount]);
 
   const handleCloseToDashboard = () => {
-    markSeen();
     setOpen(false);
   };
 
   const handleStartFirstOrder = () => {
-    markSeen();
     setOpen(false);
     router.push("/dashboard/orders/new");
   };
@@ -148,8 +129,6 @@ export default function BuyerWelcomeSlides({
     22,
     open ? step + 1 : 0
   );
-
-  if (!ready) return null;
 
   if (!open) {
     return (

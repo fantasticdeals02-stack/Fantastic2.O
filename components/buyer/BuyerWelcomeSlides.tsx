@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   LayoutDashboard,
   Plus,
   X,
@@ -106,6 +105,15 @@ export default function BuyerWelcomeSlides({
     }
   }, [ordersCount]);
 
+  useEffect(() => {
+    const handleOpen = () => {
+      setStep(0);
+      setOpen(true);
+    };
+    window.addEventListener("f2o-open-welcome", handleOpen);
+    return () => window.removeEventListener("f2o-open-welcome", handleOpen);
+  }, []);
+
   const handleCloseToDashboard = () => {
     setOpen(false);
   };
@@ -131,21 +139,7 @@ export default function BuyerWelcomeSlides({
   );
 
   if (!open) {
-    return (
-      <div className="flex justify-end -mt-4">
-        <button
-          type="button"
-          onClick={() => {
-            setStep(0);
-            setOpen(true);
-          }}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:text-foreground hover:bg-surface-2 transition-colors"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-accent" />
-          Welcome Guide
-        </button>
-      </div>
-    );
+    return null;
   }
 
   return (

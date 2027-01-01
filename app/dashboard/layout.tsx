@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import BuyerRealtimeSync from "@/components/buyer/BuyerRealtimeSync";
+import BuyerWelcomeSlides from "@/components/buyer/BuyerWelcomeSlides";
 import AppHeader from "@/components/layout/AppHeader";
 import type { TabItem } from "@/components/layout/TabNav";
 import { getMyOrders } from "@/lib/queries/buyer";
@@ -77,8 +78,13 @@ export default async function BuyerDashboardLayout({
         hideThemeToggle
         iconOnlySettings
       />
+      <BuyerWelcomeSlides
+        userId={auth.userId}
+        buyerName={auth.fullName || auth.userDisplay}
+        ordersCount={orders.length}
+      />
       <BuyerRealtimeSync userId={auth.userId} />
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 py-5 sm:py-6">
         {children}
       </main>
     </div>

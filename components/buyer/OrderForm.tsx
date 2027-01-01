@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Lock, Send } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, Lock, Send } from "lucide-react";
 import LimitReachedDialog from "@/components/buyer/LimitReachedDialog";
 import ScreenshotUpload from "@/components/buyer/ScreenshotUpload";
 import { Button } from "@/components/ui/button";
@@ -72,6 +72,44 @@ export default function OrderForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [limitDialogOpen, setLimitDialogOpen] = useState(false);
+  const [orderIdStatus, setOrderIdStatus] = useState<
+    "idle" | "checking" | "available" | "duplicate"
+  >("idle");
+
+  // Live debounced global uniqueness check for Order ID across all orders
+  useEffect(() => {
+    const trimmed = orderNumber.trim();
+    if (!trimmed) {
+      setOrderIdStatus("idle");
+      return;
+    }
+
+    let cancelled = false;
+    setOrderIdStatus("checking");
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/orders/check-order-id?orderNumber=${encodeURIComponent(trimmed)}`
+        );
+        const json = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (res.ok && json.exists === true) {
+          setOrderIdStatus("duplicate");
+        } else if (res.ok) {
+          setOrderIdStatus("available");
+        } else {
+          setOrderIdStatus("idle");
+        }
+      } catch {
+        if (!cancelled) setOrderIdStatus("idle");
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [orderNumber]);
 
   useEffect(() => {
     if (!brandId) {
@@ -193,6 +231,9 @@ export default function OrderForm({
     }
     if (!orderNumber.trim()) {
       errs.orderNumber = "Order ID is required.";
+    } else if (orderIdStatus === "duplicate") {
+      errs.orderNumber =
+        "Sorry, this Order ID already exists. Please enter a new Order ID.";
     }
     const trimmedLink = orderLink.trim();
     if (
@@ -220,11 +261,13 @@ export default function OrderForm({
     managerId,
     contactNumber,
     orderNumber,
+    orderIdStatus,
     orderLink,
     screenshotFile,
   ]);
 
-  const isFormValid = Object.keys(fieldErrors).length === 0;
+  const isFormValid =
+    Object.keys(fieldErrors).length === 0 && orderIdStatus !== "checking";
 
   const markTouched = (field: string) =>
     setTouched((prev) => ({ ...prev, [field]: true }));
@@ -235,6 +278,27 @@ export default function OrderForm({
 
     setSubmitting(true);
     setSubmitError(null);
+
+    // 0. Final server-side global uniqueness check before uploading or taking a slot
+    try {
+      const checkRes = await fetch(
+        `/api/orders/check-order-id?orderNumber=${encodeURIComponent(
+          orderNumber.trim()
+        )}`
+      );
+      const checkJson = await checkRes.json().catch(() => ({}));
+      if (checkRes.ok && checkJson.exists === true) {
+        setOrderIdStatus("duplicate");
+        setTouched((prev) => ({ ...prev, orderNumber: true }));
+        setSubmitError(
+          "Sorry, this Order ID already exists. Please enter a new Order ID."
+        );
+        setSubmitting(false);
+        return;
+      }
+    } catch {
+      // Proceed; DB unique index still enforces uniqueness
+    }
 
     // 1. Compress and upload screenshot
     const uploadRes = await uploadOrderScreenshot(
@@ -737,7 +801,11 @@ export default function OrderForm({
                   id="order-number"
                   label="Order ID"
                   required
-                  error={touched.orderNumber ? fieldErrors.orderNumber : null}
+                  error={
+                    orderIdStatus === "duplicate" || touched.orderNumber
+                      ? fieldErrors.orderNumber
+                      : null
+                  }
                   className="md:col-span-2"
                 >
                   <Input
@@ -745,7 +813,8 @@ export default function OrderForm({
                     type="text"
                     required
                     error={Boolean(
-                      touched.orderNumber && fieldErrors.orderNumber
+                      orderIdStatus === "duplicate" ||
+                        (touched.orderNumber && fieldErrors.orderNumber)
                     )}
                     value={orderNumber}
                     onBlur={() => markTouched("orderNumber")}
@@ -753,6 +822,18 @@ export default function OrderForm({
                     placeholder="e.g. 404-1234567-8901234"
                     className="font-mono"
                   />
+                  {orderIdStatus === "checking" && (
+                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-muted">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Checking if Order ID is unique...
+                    </p>
+                  )}
+                  {orderIdStatus === "available" && (
+                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-success">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Order ID is unique and available.
+                    </p>
+                  )}
                 </FormField>
 
                 <FormField

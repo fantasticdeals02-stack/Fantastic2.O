@@ -172,6 +172,7 @@ CREATE INDEX IF NOT EXISTS idx_orders_status_is_paid ON public.orders (status, i
 CREATE INDEX IF NOT EXISTS idx_orders_expires_at ON public.orders (expires_at) WHERE expires_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_orders_phase2_reminder ON public.orders (submitted_at) WHERE phase2_submitted_at IS NULL AND phase2_reminder_sent_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_orders_rejected_phase ON public.orders (status, rejected_phase) WHERE rejected_phase IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_order_number_unique ON public.orders (lower(btrim(order_number))) WHERE order_number IS NOT NULL AND btrim(order_number) <> '';
 CREATE INDEX IF NOT EXISTS idx_activity_logs_created_at ON public.activity_logs (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_activity_logs_actor_created ON public.activity_logs (actor_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_buyer_logs_created_at ON public.buyer_logs (created_at DESC);

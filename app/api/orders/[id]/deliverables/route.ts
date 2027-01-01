@@ -46,11 +46,42 @@ export async function POST(
     }
 
     const adminSupabase = createAdminClient();
+
+    // Enforce globally unique Order ID across all orders & all buyers
+    if (updates.order_number) {
+      const { data: existing } = await adminSupabase
+        .from("orders")
+        .select("id")
+        .ilike("order_number", updates.order_number)
+        .neq("id", orderId)
+        .limit(1);
+
+      if (existing && existing.length > 0) {
+        return NextResponse.json(
+          {
+            error:
+              "Sorry, this Order ID already exists. Please enter a new Order ID.",
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     let { error } = await adminSupabase
       .from("orders")
       .update(updates)
       .eq("id", orderId)
       .eq("buyer_id", auth.userId);
+
+    if (error?.code === "23505") {
+      return NextResponse.json(
+        {
+          error:
+            "Sorry, this Order ID already exists. Please enter a new Order ID.",
+        },
+        { status: 409 }
+      );
+    }
 
     // Fallback if order_number column hasn't been added yet
     if (

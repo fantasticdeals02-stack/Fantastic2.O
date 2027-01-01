@@ -56,9 +56,9 @@ export default function SchemaManager({
 }: SchemaManagerProps) {
   const supabase = createClient();
 
-  const [editorTab, setEditorTab] = useState<
-    "catalog" | "product_wanted" | "dropdowns"
-  >("catalog");
+  const [editorTab, setEditorTab] = useState<"catalog" | "dropdowns">(
+    "catalog"
+  );
   const [brands, setBrands] = useState<SchemaBrandNode[]>(initialBrands);
   const [formOptions, setFormOptions] =
     useState<FormOption[]>(initialFormOptions);
@@ -704,19 +704,6 @@ export default function SchemaManager({
           <button
             type="button"
             role="tab"
-            aria-selected={editorTab === "product_wanted"}
-            onClick={() => setEditorTab("product_wanted")}
-            className={`whitespace-nowrap px-4 py-2.5 text-sm border-b-2 transition-colors ${
-              editorTab === "product_wanted"
-                ? "border-accent text-accent font-semibold"
-                : "border-transparent text-muted font-medium hover:text-foreground hover:border-border-strong"
-            }`}
-          >
-            Product Wanted
-          </button>
-          <button
-            type="button"
-            role="tab"
             aria-selected={editorTab === "dropdowns"}
             onClick={() => setEditorTab("dropdowns")}
             className={`whitespace-nowrap px-4 py-2.5 text-sm border-b-2 transition-colors ${
@@ -725,7 +712,7 @@ export default function SchemaManager({
                 : "border-transparent text-muted font-medium hover:text-foreground hover:border-border-strong"
             }`}
           >
-            Buyer Dropdowns (Manager / Deal Type / Platform)
+            Buyer Dropdowns (Manager / Deal Type / Platform / Product Wanted)
           </button>
         </div>
       </div>
@@ -758,21 +745,24 @@ export default function SchemaManager({
       />
 
       {editorTab === "dropdowns" ? (
-        <FormOptionsEditor
-          initialOptions={formOptions}
-          onToast={showToast}
-        />
-      ) : editorTab === "product_wanted" ? (
-        <ProductWantedEditor
-          brands={brands}
-          onAddProduct={handleConfirmAddProduct}
-          onRenameProduct={handleRenameProduct}
-          onToggleProductHidden={handleToggleProductHidden}
-          onDeleteProduct={(brand, product) =>
-            setPendingConfirm({ kind: "delete-product", brand, product })
-          }
-          validateProductName={validateProductName}
-        />
+        <div className="space-y-8">
+          <FormOptionsEditor
+            initialOptions={formOptions}
+            onToast={showToast}
+          />
+          <div className="border-t border-border pt-6">
+            <ProductWantedEditor
+              brands={brands}
+              onAddProduct={handleConfirmAddProduct}
+              onRenameProduct={handleRenameProduct}
+              onToggleProductHidden={handleToggleProductHidden}
+              onDeleteProduct={(brand, product) =>
+                setPendingConfirm({ kind: "delete-product", brand, product })
+              }
+              validateProductName={validateProductName}
+            />
+          </div>
+        </div>
       ) : (
         <>
           {/* Live Stats */}

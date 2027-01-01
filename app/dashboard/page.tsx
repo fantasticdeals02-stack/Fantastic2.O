@@ -1,21 +1,34 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { AlertCircle, Plus } from "lucide-react";
+import BuyerWelcomeSlides from "@/components/buyer/BuyerWelcomeSlides";
 import OrderTabs from "@/components/buyer/OrderTabs";
 import PageHeader from "@/components/layout/PageHeader";
 import { buttonClasses } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/ui/data-table";
 import { getMyOrders } from "@/lib/queries/buyer";
+import { getAuthContext } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function BuyerDashboardPage() {
   const supabase = await createClient();
-  const { data: orders, error } = await getMyOrders(supabase);
+  const [auth, { data: orders, error }] = await Promise.all([
+    getAuthContext(),
+    getMyOrders(supabase),
+  ]);
 
   return (
     <div className="space-y-8 sm:space-y-10">
+      {auth && (
+        <BuyerWelcomeSlides
+          userId={auth.userId}
+          buyerName={auth.fullName || auth.userDisplay}
+          ordersCount={orders.length}
+        />
+      )}
+
       <PageHeader
         title="Orders"
         subtitle="Track your order submissions, complete Phase 2 details, and monitor payouts."

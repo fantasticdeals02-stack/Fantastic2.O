@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { logBuyerEvent } from "@/lib/buyer-log";
+import { isEmailConfigured, sendBuyerWelcomeEmail } from "@/lib/email";
 import { verifySignupOtpToken } from "@/lib/signup-otp";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -69,6 +70,15 @@ export async function POST(request: Request) {
       buyerEmail: email,
       details: "Verified email via OTP and created buyer account",
     });
+
+    if (isEmailConfigured()) {
+      after(async () => {
+        await sendBuyerWelcomeEmail({
+          toEmail: email,
+          fullName: fullName || null,
+        });
+      });
+    }
 
     return NextResponse.json({ ok: true });
   } catch (err) {

@@ -285,3 +285,67 @@ export async function sendExpiryBackupReminderEmail(params: {
     `,
   });
 }
+
+export async function sendBuyerWelcomeEmail(params: {
+  toEmail: string;
+  fullName?: string | null;
+}): Promise<{ ok: boolean; error: string | null }> {
+  const dashboardUrl = `${getAppUrl()}/dashboard`;
+  const newOrderUrl = `${getAppUrl()}/dashboard/orders/new`;
+  const displayName = params.fullName?.trim() || "Buyer";
+
+  return sendEmail({
+    to: params.toEmail,
+    subject: `👋 Welcome to Fantastic_2.O, ${displayName}!`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; color: #111827; line-height: 1.65;">
+        <h2 style="margin-bottom: 6px;">👋 Welcome to Fantastic_2.O, ${displayName}!</h2>
+        <p style="margin-top: 0; font-size: 15px;">🎉 <strong>Your buyer account is ready!</strong><br/>Submit your orders, track approvals in real time, and monitor your payouts — all from one simple dashboard.</p>
+
+        <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
+
+        <h3 style="margin-bottom: 10px;">🚀 How It Works (4 Easy Steps)</h3>
+        <ol style="padding-left: 20px; margin: 0;">
+          <li style="margin-bottom: 10px;">
+            <strong>📝 Step 1 — Submit Your Order (Phase 1)</strong><br/>
+            Select the <strong>Brand</strong>, <strong>Product</strong>, and <strong>open ASIN</strong>, enter your unique <strong>Order ID</strong> &amp; order amount, and upload a clear <strong>Order Screenshot</strong>.
+          </li>
+          <li style="margin-bottom: 10px;">
+            <strong>🔍 Step 2 — Phase 1 Verification</strong><br/>
+            Our team reviews your submission. Once verified, your order moves to <strong>Approved Phase 1</strong> and unlocks Phase 2.
+          </li>
+          <li style="margin-bottom: 10px;">
+            <strong>📦 Step 3 — Post-Delivery Proof (Phase 2)</strong><br/>
+            After your product is delivered, open your order and upload your <strong>Delivered</strong>, <strong>Live Review</strong>, and <strong>Seller Feedback</strong> screenshots along with the <strong>Live Review Link</strong>.
+          </li>
+          <li style="margin-bottom: 10px;">
+            <strong>💸 Step 4 — Approval &amp; Payout</strong><br/>
+            Once Phase 2 is approved, your payout is processed and your order status updates to <strong>Paid ✅</strong> on your dashboard.
+          </li>
+        </ol>
+
+        <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
+
+        <h3 style="margin-bottom: 10px;">⚠️ Quick Rules to Avoid Order Rejection</h3>
+        <ul style="padding-left: 20px; margin: 0;">
+          <li style="margin-bottom: 8px;">🔑 <strong>Unique Order ID Only</strong> — Every order must have a valid, unique marketplace Order ID. Duplicate Order IDs are automatically blocked.</li>
+          <li style="margin-bottom: 8px;">📸 <strong>Clear Full-Screen Screenshots</strong> — Make sure the Order ID, product name, amount, and order status are clearly readable (no blurry or cropped images).</li>
+          <li style="margin-bottom: 8px;">🏪 <strong>Approved Seller Only</strong> — Always place orders strictly with the approved seller mentioned for the deal.</li>
+          <li style="margin-bottom: 8px;">⏰ <strong>Submit Phase 2 on Time</strong> — Complete Phase 2 promptly after delivery so your payout isn't delayed.</li>
+          <li style="margin-bottom: 8px;">📩 <strong>Check Your Email &amp; Rejected Tab</strong> — If an order ever needs attention or gets rejected, you'll see the exact reason in your <strong>Rejected</strong> tab and via email.</li>
+        </ul>
+
+        <div style="margin: 26px 0; display: flex; gap: 12px; flex-wrap: wrap;">
+          <a href="${newOrderUrl}" style="display: inline-block; background: #1f6f5f; color: #ffffff; text-decoration: none; padding: 11px 20px; border-radius: 6px; font-weight: 600; margin-right: 10px;">
+            ➕ Place My First Order
+          </a>
+          <a href="${dashboardUrl}" style="display: inline-block; background: #f3f4f6; color: #111827; text-decoration: none; padding: 11px 20px; border-radius: 6px; font-weight: 600; border: 1px solid #d1d5db;">
+            📊 Go to My Dashboard
+          </a>
+        </div>
+
+        <p style="color: #6b7280; font-size: 13px; margin-top: 24px;">Welcome aboard! — Fantastic_2.O Team</p>
+      </div>
+    `,
+  });
+}

@@ -645,22 +645,24 @@ export default function EmployeeManager({
             </div>
           </div>
 
-          <div className="bg-surface rounded-lg border border-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-muted">
-              <Award className="w-4 h-4 text-accent" />
-              <span>
-                Credit Points Summary ({actorFilter ? "Selected Staff" : "All Filtered Logs"}):
-              </span>
+          {actorFilter && (
+            <div className="bg-surface rounded-lg border border-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <Award className="w-4 h-4 text-accent" />
+                <span>
+                  Employee Credit Points ({actorOptions.find(([v]) => v === actorFilter)?.[1] ?? actorFilter}):
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-soft border border-accent/25 px-3 py-1 text-xs font-semibold text-accent font-mono tabular-nums">
+                  Overall: {filteredLogCredits.total} pts
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-2 border border-border px-3 py-1 text-xs font-semibold text-foreground font-mono tabular-nums">
+                  {currentMonthLabel}: {filteredLogCredits.monthly} pts
+                </span>
+              </div>
             </div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-soft border border-accent/25 px-3 py-1 text-xs font-semibold text-accent font-mono tabular-nums">
-                Overall: {filteredLogCredits.total} pts
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-2 border border-border px-3 py-1 text-xs font-semibold text-foreground font-mono tabular-nums">
-                {currentMonthLabel}: {filteredLogCredits.monthly} pts
-              </span>
-            </div>
-          </div>
+          )}
 
           {filteredLogs.length === 0 ? (
             <EmptyState
